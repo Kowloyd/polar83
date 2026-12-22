@@ -10,7 +10,7 @@ Audio efekat za eksperimentalni zvučni dizajn: VST3, AU i Standalone. Prenosivo
 |---|---|
 | Kompajliranje i svi automatski testovi | Prošlo na Linuxu (GCC); izvorni kod provjeren i Clangom |
 | 30 minuta neprekidnog rada, svi moduli uključeni | Prošlo |
-| Windows (Visual Studio) | Pravi ga GitHub Actions pri svakom slanju |
+| Windows x64 (Visual Studio) | Kompajliran i svi testovi prošli na GitHub Actions |
 | macOS Universal, AU | **Još nije kompajliran**; pokreće se ručno u Actions |
 | Rad u pravom DAW-u, slušni test | **Još nije urađen** |
 
