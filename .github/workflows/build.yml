@@ -1,0 +1,91 @@
+name: Build
+
+# Pushes to main: core tests on Linux and the Windows plugin. macOS runs only when started by
+# hand with the "macos" box ticked, or for a version tag, which also drafts a release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'Documentation/**']
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also build macOS Universal
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DPOLAR83_BUILD_PLUGIN=OFF
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: POLAR83-Windows-x64
+          path: |
+            build/POLAR83_artefacts/Release/VST3
+            build/POLAR83_artefacts/Release/Standalone
+          if-no-files-found: error
+
+  macos:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.macos)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -G Xcode "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        run: |
+          cd build/POLAR83_artefacts/Release
+          for f in VST3 AU Standalone; do ditto -c -k --keepParent "$f" "$GITHUB_WORKSPACE/$f.zip"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: POLAR83-macOS-Universal
+          path: "*.zip"
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [core, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd packages
+          for d in */; do (cd "$d" && zip -qr "../${d%/}.zip" .); done
+          gh release create "$GITHUB_REF_NAME" ./*.zip --draft --title "POLAR 83 $GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
