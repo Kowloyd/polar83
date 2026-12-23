@@ -5,7 +5,7 @@ using namespace juce; using namespace polar;
 
 static const char* const kData = "DATA";
 
-void writePresetData(ValueTree& state, const Timeline& t, const MotionData& m, const FreezeSnapshot& f, const PolarAudioProcessor& p) {
+void writePresetData(ValueTree& state, const Timeline& t, const MotionData& m, const FreezeSnapshot& f, const Spectrum& sound, const PolarAudioProcessor& p) {
     state.removeChild(state.getChildWithName(kData), nullptr);
     state.setProperty("version", 1, nullptr);
     ValueTree data(kData);
@@ -33,6 +33,13 @@ void writePresetData(ValueTree& state, const Timeline& t, const MotionData& m, c
               { "feedback", s.feedback }, { "cross", s.cross }, { "twist", s.twist }, { "time", s.timeMs }, { "low", s.lowCut }, { "high", s.highCut }, { "invert", s.invert ? 1.0 : 0.0 } }) v.setProperty(name, x, nullptr);
         data.appendChild(v, nullptr);
     }
+    if (sound.valid) {
+        ValueTree v("SPECTRUM");
+        v.setProperty("rate", sound.sampleRate, nullptr);
+        MemoryOutputStream out; for (const auto& row : sound.mag) for (float x : row) out.writeFloat(x);
+        v.setProperty("bins", out.getMemoryBlock().toBase64Encoding(), nullptr);
+        data.appendChild(v, nullptr);
+    }
     for (int r = 0; r < kNumRoutes; ++r) {
         const int d = roundToInt(p.plain(P::m1Dst + 3 * r));
         if (d > 0) data.setProperty("dst" + String(r + 1), table::kRaw[kDests.toParam[static_cast<std::size_t>(d)]].id, nullptr);
@@ -40,7 +47,8 @@ void writePresetData(ValueTree& state, const Timeline& t, const MotionData& m, c
     state.appendChild(data, nullptr);
 }
 
-void readPresetData(const ValueTree& state, Timeline& t, MotionData& m, FreezeSnapshot& f) {
+void readPresetData(const ValueTree& state, Timeline& t, MotionData& m, FreezeSnapshot& f, Spectrum& sound) {
+    sound = Spectrum {};
     t = Timeline {}; m = MotionData {}; f = FreezeSnapshot {};
     for (const auto v : state.getChildWithName(kData)) {
         const int index = v.getProperty("index"), param = findParam(v.getProperty("param").toString().toStdString());
@@ -57,6 +65,12 @@ void readPresetData(const ValueTree& state, Timeline& t, MotionData& m, FreezeSn
             const int n = jlimit(0, MotionData::kMax, jmin(static_cast<int>(v.getProperty("length")), static_cast<int>(block.getSize() / 4)));
             for (int k = 0; k < n; ++k) { const float x = in.readFloat(); row[static_cast<std::size_t>(k)] = std::isfinite(x) ? jlimit(0.0f, 1.0f, x) : 0.0f; }
             m.param[static_cast<std::size_t>(index)] = param; m.length = jmax(m.length, n);
+        } else if (v.hasType("SPECTRUM")) {
+            MemoryBlock block; const double rate = v.getProperty("rate", 48000.0);
+            if (! block.fromBase64Encoding(v.getProperty("bins").toString()) || block.getSize() < sizeof(sound.mag) || ! (rate >= 8000.0 && rate <= 768000.0)) continue;
+            MemoryInputStream in(block, false);
+            for (auto& row : sound.mag) for (auto& x : row) { x = in.readFloat(); x = std::isfinite(x) ? jlimit(0.0f, 4096.0f, x) : 0.0f; }
+            sound.sampleRate = rate; sound.valid = true;
         } else if (v.hasType("FREEZE")) {
             auto& s = f.settings;
             auto get = [&v](const char* n, double lo, double hi, double def) { const double x = v.getProperty(n, def); return std::isfinite(x) ? jlimit(lo, hi, x) : def; };

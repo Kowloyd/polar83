@@ -57,6 +57,18 @@ void state() {
     b.p.setStateInformation("garbage", 7); check(true, "invalid state is ignored");
 }
 
+void frozenSound() {
+    Unit a; a.p.setPlain(P::mode, 2); a.p.setPlain(P::vOn, 0); a.p.setPlain(P::sfInput, 0); a.prepare(); a.run(100); a.p.setPlain(P::sfHold, 1); a.run(60); a.p.housekeeping();
+    juce::MemoryBlock data; a.p.getStateInformation(data);
+    const float reference = [&] { a.run(100, 480, false); return a.run(100, 480, false); }();
+    for (double fs : { 48000.0, 96000.0 }) {
+        Unit b; b.p.setStateInformation(data.getData(), static_cast<int>(data.getSize())); b.prepare(fs); b.run(200, 480, false); const float level = b.run(200, 480, false);
+        check(reference > 0.02f && level > 0.5f * reference && level < 2.0f * reference, "the frozen sound plays from a saved session with silent input, " + juce::String(fs) + " Hz", level / reference);
+        b.prepare(44100); b.run(200, 480, false); check(b.run(100, 480, false) > 0.5f * reference, "and survives a restart at another sample rate");
+    }
+    a.p.presets.loadFactory(0); check(a.p.plain(P::sfHold) < 0.5f && ! a.p.saveState().getChildWithName("DATA").getChildWithName("SPECTRUM").isValid(), "a preset without freeze stores no sound");
+}
+
 void presets() {
     const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("polar83test", ""); Unit u; auto& m = u.p.presets; m.setFolder(dir);
     check(m.list().size() == static_cast<int>(factoryPresets().size()) && m.list("Drones").size() >= 3 && m.list({}, "voice").size() >= 1, "categories and search", m.list({}, "voice").size());
@@ -72,8 +84,8 @@ void audio() {
     for (double fs : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 }) { Unit u; u.p.loadFactory(12); u.prepare(fs, 256); float peak = 0; for (int k = 0; k < 60; ++k) peak = juce::jmax(peak, u.run(1, 1 + u.random.nextInt(900))); check(std::isfinite(peak) && peak > 0.02f && peak <= 0.971f, "runs at " + juce::String(fs) + " Hz with random block sizes", peak); }
     for (auto [i, o] : { std::pair<int, int> { 1, 1 }, { 1, 2 }, { 2, 2 } }) { Unit u; juce::AudioProcessor::BusesLayout l; l.inputBuses.add(juce::AudioChannelSet::canonicalChannelSet(i)); l.outputBuses.add(juce::AudioChannelSet::canonicalChannelSet(o)); const bool ok = u.p.setBusesLayout(l); u.prepare(); check(ok && u.run(20) > 0.02f, "bus layout " + juce::String(i) + " -> " + juce::String(o)); }
     for (int os = 0; os < 3; ++os) { Unit u; u.p.setPlain(P::oversample, os); u.prepare(); check(u.p.getLatencySamples() == u.p.engine.latency(), "latency reported to the host", u.p.getLatencySamples()); }
-    { Unit u; u.p.setPlain(P::mode, 2); for (int s : { P::mxOn, P::pdOn, P::rsOn, P::spOn, P::evOn, P::tdOn, P::sfHold, P::fzHold }) u.p.setPlain(s, 1); u.prepare(); Transport h; u.p.setPlayHead(&h); juce::AudioBuffer<float> b(2, 480); heapCalls = 0;
-      for (int k = 0; k < 400; ++k) { u.midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 100); u.midi.addEvent(juce::MidiMessage::controllerEvent(1, 1, k % 127), 300); if (k % 40 == 0) { u.p.setPlain(P::oversample, k / 40 % 3); u.p.setPlain(P::topology, k / 40 % 5); u.p.setPlain(P::fzHold, k / 40 % 2); u.p.setTimeline(u.p.timeline()); } for (int i = 0; i < 480; ++i) { b.setSample(0, i, 0.2f * u.random.nextFloat()); b.setSample(1, i, 0.2f * u.random.nextFloat()); } h.ppq += 0.02; watchHeap = true; u.p.processBlock(b, u.midi); watchHeap = false; }
+    { Unit u; u.p.setPlain(P::mode, 2); for (int s : { P::mxOn, P::pdOn, P::rsOn, P::spOn, P::evOn, P::tdOn, P::sfHold, P::fzHold }) u.p.setPlain(s, 1); u.p.setPlain(P::m1Src, 1); u.p.setPlain(P::m1Dst, kDests.fromParam[P::tdLength]); u.p.setPlain(P::m1Amt, 0.5); u.prepare(); Transport h; u.p.setPlayHead(&h); juce::AudioBuffer<float> b(2, 480); heapCalls = 0;
+      for (int k = 0; k < 400; ++k) { u.midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 100); u.midi.addEvent(juce::MidiMessage::controllerEvent(1, 1, k % 127), 300); if (k % 40 == 0) { u.p.setPlain(P::oversample, k / 40 % 3); u.p.setPlain(P::topology, k / 40 % 5); u.p.setPlain(P::fzHold, k / 40 % 2); u.p.setPlain(P::sfHold, k / 40 % 2); u.p.setTimeline(u.p.timeline()); } for (int i = 0; i < 480; ++i) { b.setSample(0, i, 0.2f * u.random.nextFloat()); b.setSample(1, i, 0.2f * u.random.nextFloat()); } h.ppq += 0.02; watchHeap = true; u.p.processBlock(b, u.midi); watchHeap = false; }
       u.p.setPlayHead(nullptr); check(heapCalls == 0, "no heap use on the audio thread with everything on", heapCalls.load()); }
     { Unit u; u.p.setPlain(P::mode, 2); u.p.setPlain(P::l1Sync, 4); u.prepare(); Transport h; h.ppq = 9; u.p.setPlayHead(&h); u.run(1); u.p.setPlayHead(nullptr); check(std::abs(u.p.engine.telemetry.source[1].load() - 1.0f) < 0.01f, "LFO locks to the host position (beat 9 of 1-bar cycle)", u.p.engine.telemetry.source[1].load()); }
     { Unit u; u.p.setPlain(P::mode, 2); u.p.setPlain(P::tdOn, 1); u.p.setPlain(P::tdTrig, 1); u.prepare(); u.run(5); const bool before = u.p.engine.telemetry.timeRunning.load(); u.midi.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 10); u.run(2); check(! before && u.p.engine.telemetry.timeRunning.load(), "a MIDI note starts the timeline"); }
@@ -95,6 +107,6 @@ void editor(const juce::String& folder) {
 
 int main(int argc, char** argv) {
     const juce::ScopedJuceInitialiser_GUI gui;
-    parameters(); state(); presets(); audio(); editor(argc > 1 ? argv[1] : "");
+    parameters(); state(); frozenSound(); presets(); audio(); editor(argc > 1 ? argv[1] : "");
     std::printf("\n%d checks, %d failed\n", checks, failures); return failures ? 1 : 0;
 }

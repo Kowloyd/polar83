@@ -167,7 +167,7 @@ PARAM(mrSmooth,   "mr_smooth",  "Motion Smooth",   Lin, 0, 1, 0.1f, Percent, "",
 
 // ---- Time Designer -----------------------------------------------------------------------
 PARAM(tdOn,       "td_on",      "Time Designer On", Bool, 0, 1, 0, None, "Off|On", 0)
-PARAM(tdLength,   "td_length",  "Timeline Length", Log, 1, 120, 30, Sec, "", 0)
+PARAM(tdLength,   "td_length",  "Timeline Length", Log, 1, 120, 30, Sec, "", 1)
 PARAM(tdMode,     "td_mode",    "Timeline Mode",   Choice, 0, 5, 1, None, "One Shot|Loop|Reverse|Ping Pong|Hold|Random Evolution", 0)
 PARAM(tdSync,     "td_sync",    "Timeline Clock",  Choice, 0, 2, 0, None, "Seconds|Host Tempo|Host Position", 0)
 PARAM(tdTrig,     "td_trig",    "Timeline Trigger", Choice, 0, 3, 0, None, "Button|MIDI Note|Transient|Host Play", 0)

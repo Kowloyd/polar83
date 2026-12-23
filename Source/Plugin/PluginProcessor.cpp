@@ -27,6 +27,7 @@ void PolarAudioProcessor::housekeeping() {
     const int latency = PolarEngine::latencyFor(juce::roundToInt(plain(P::oversample)));
     if (latency != getLatencySamples()) setLatencySamples(latency);
     if (engine.freezeOut.update()) { const juce::ScopedLock sl(dataLock_); freeze_ = engine.freezeOut.get(); }
+    if (engine.spectrumOut.update()) { const juce::ScopedLock sl(dataLock_); *spectrum_ = engine.spectrumOut.get(); }
     if (capture_.active() && ! capture_.push(snapshot())) stopRecording();      // stops by itself after 60 s
 }
 
@@ -124,9 +125,9 @@ void PolarAudioProcessor::captureEvolution() {
 juce::ValueTree PolarAudioProcessor::saveState() {
     auto state = apvts.copyState();
     const juce::ScopedLock sl(dataLock_);
-    // Phase Freeze is only meaningful while it holds; otherwise Hold must capture afresh.
+    // A freeze is only meaningful while it holds; otherwise Hold must capture afresh.
     FreezeSnapshot f = freeze_; f.valid = f.valid && plain(P::fzHold) >= 0.5f;
-    writePresetData(state, *timeline_, *motion_, f, *this);
+    writePresetData(state, *timeline_, *motion_, f, plain(P::sfHold) >= 0.5f ? *spectrum_ : Spectrum {}, *this);
     return state;
 }
 
@@ -135,10 +136,11 @@ bool PolarAudioProcessor::loadState(const juce::ValueTree& state) {
     FreezeSnapshot f;
     {
         const juce::ScopedLock sl(dataLock_);
-        readPresetData(state, *timeline_, *motion_, f);
+        readPresetData(state, *timeline_, *motion_, f, *spectrum_);
         freeze_ = f;
         engine.timeline.publish(*timeline_);
         engine.motion.publish(*motion_);
+        if (spectrum_->valid) engine.spectrumIn.publish(*spectrum_);
         if (f.valid) engine.freezeIn.publish(f);                    // before Hold is switched on below
     }
     apvts.replaceState(state.createCopy());

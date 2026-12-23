@@ -3,6 +3,7 @@
 namespace polar {
 
 void SpectralFreeze::prepare(double fs) {
+    fs_ = fs;
     const auto n = static_cast<std::size_t>(kSize);
     for (std::size_t c = 0; c < 2; ++c) {
         ring_[c].assign(n, 0.0); out_[c].assign(n, 0.0);
@@ -26,9 +27,34 @@ void SpectralFreeze::prepare(double fs) {
 
 void SpectralFreeze::reset() noexcept {
     for (std::size_t c = 0; c < 2; ++c) for (auto* v : { &ring_[c], &out_[c], &mag_[c], &phase_[c] }) std::fill(v->begin(), v->end(), 0.0);
+    // Hosts reset plugins when playback starts or the sample rate changes: a held sound survives.
+    const bool held = store_.valid && (keep_ || (hold_ && captured_));
     ringPos_ = outPos_ = hopCount_ = wait_ = 0;
-    hold_ = captured_ = false;
+    hold_ = captured_ = keep_ = false;
     level_.snap(0.0); live_.snap(1.0);
+    if (held) { load(); keep_ = true; }
+}
+
+void SpectralFreeze::load() noexcept {
+    const double ratio = fs_ / store_.sampleRate;                    // the same pitch at another sample rate
+    for (std::size_t c = 0; c < 2; ++c)
+        for (int b = 0; b < kBins; ++b) {
+            const double src = b * ratio;
+            const int s = static_cast<int>(src);
+            const auto i = static_cast<std::size_t>(b), k = static_cast<std::size_t>(std::min(s, kBins - 1));
+            const double next = s + 1 < kBins ? store_.mag[c][k + 1] : 0.0;
+            // Fewer bins per hertz at higher rates: scale so that the power stays the same.
+            mag_[c][i] = s < kBins ? lerp(store_.mag[c][k], next, src - s) * std::sqrt(ratio) : 0.0;
+            phase_[c][i] = 2.0 * kPi * rng_.uni();
+        }
+    captured_ = true;
+}
+
+void SpectralFreeze::restore(const Spectrum& s) noexcept {
+    if (!s.valid) return;
+    store_ = s;
+    keep_ = !hold_;
+    load();
 }
 
 void SpectralFreeze::fft(bool inverse) noexcept {
@@ -53,7 +79,10 @@ void SpectralFreeze::fft(bool inverse) noexcept {
 void SpectralFreeze::update(const Values& v) noexcept {
     const bool hold = v.on(P::sfHold);
     // Wait one window after Hold, so that pressing it on an attack captures that attack.
-    if (hold && !hold_) { captured_ = false; wait_ = kSize / 2; }
+    if (hold && !hold_) {
+        if (!keep_) { captured_ = false; wait_ = kSize / 2; }
+        keep_ = false;
+    }
     hold_ = hold;
     level_.set(hold && captured_ ? v[P::sfLevel] : 0.0);
     live_.set(hold && captured_ ? v[P::sfInput] : 1.0);
@@ -72,8 +101,10 @@ void SpectralFreeze::capture() noexcept {
         mag_[0][i] = 0.5 * std::hypot(re_[i] + re_[j], im_[i] - im_[j]);
         mag_[1][i] = 0.5 * std::hypot(im_[i] + im_[j], re_[j] - re_[i]);
         phase_[0][i] = 2.0 * kPi * rng_.uni(); phase_[1][i] = 2.0 * kPi * rng_.uni();
+        for (std::size_t c = 0; c < 2; ++c) store_.mag[c][i] = static_cast<float>(mag_[c][i]);
     }
-    captured_ = true;
+    store_.sampleRate = fs_;
+    store_.valid = captured_ = fresh_ = true;
 }
 
 void SpectralFreeze::render() noexcept {

@@ -76,6 +76,7 @@ private:
     std::unique_ptr<polar::Timeline> timeline_ = std::make_unique<polar::Timeline>();
     std::unique_ptr<polar::MotionData> motion_ = std::make_unique<polar::MotionData>();
     polar::FreezeSnapshot freeze_;
+    std::unique_ptr<polar::Spectrum> spectrum_ = std::make_unique<polar::Spectrum>();
     polar::MotionCapture capture_;
     int program_ = 0;
 

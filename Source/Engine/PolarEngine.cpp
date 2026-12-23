@@ -116,7 +116,9 @@ void PolarEngine::controlTick() noexcept {
         fade_.snap(0.0); fade_.set(1.0);
     }
     if (freezeIn.update() && freezeIn.get().valid) routing_.freeze.restore(freezeIn.get().settings);
+    if (spectrumIn.update()) spectral_.restore(spectrumIn.get());
     spectral_.update(v_);
+    if (spectral_.takeFresh()) spectrumOut.publish(spectral_.captured());
     if (routing_.update(v_, config)) freezeOut.publish({ routing_.freeze.captured(), true });
 
     auto put = [this](LinearRamp& r, double x) { if (first_) r.snap(x); else r.set(x); };

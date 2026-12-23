@@ -10,7 +10,7 @@ static String hz(double v) { return v >= 999.5 ? String(v / 1000.0, 2) + " kHz" 
 String sectionOf(int p) {
     const String id(polar::table::kRaw[p].id);
     const std::pair<const char*, const char*> map[] = { { "v_", "PH-830" }, { "gf_", "Loop" }, { "mx_", "Matrix" }, { "pd_", "Distortion" },
-        { "rs_", "Resonator" }, { "fz_", "Phase Freeze" }, { "sf_", "Spectral" }, { "sp_", "Spatial" }, { "ev_", "Evolution" }, { "mr_", "Motion" }, { "sq_", "Steps" } };
+        { "rs_", "Resonator" }, { "fz_", "Phase Freeze" }, { "sf_", "Spectral" }, { "sp_", "Spatial" }, { "ev_", "Evolution" }, { "mr_", "Motion" }, { "sq_", "Steps" }, { "td_", "Time Designer" } };
     for (const auto& [prefix, name] : map) if (id.startsWith(prefix)) return name;
     if (id.length() > 2 && id[0] == 'l' && CharacterFunctions::isDigit(id[1])) return "LFO";
     return "Master";

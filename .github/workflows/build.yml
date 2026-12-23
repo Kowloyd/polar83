@@ -1,6 +1,6 @@
 name: Build
 
-# Pushes to main: core tests on Linux and the Windows plugin. macOS runs only when started by
+# Pushes to main: core tests on Linux, Windows x64 (tests, host validation, installer) and ARM64. macOS runs only when started by
 # hand with the "macos" box ticked, or for a version tag, which also drafts a release.
 on:
   push:
@@ -42,9 +42,49 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Validate the VST3 in a host (pluginval, strictness 10)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/download/v1.0.3/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip pluginval
+          $p = Start-Process pluginval/pluginval.exe -Wait -PassThru -NoNewWindow -ArgumentList '--strictness-level 10 --validate-in-process --output-dir pluginval-log --validate "build/POLAR83_artefacts/Release/VST3/POLAR 83.vst3"'
+          Get-ChildItem pluginval-log -ErrorAction SilentlyContinue | Get-Content -Tail 60
+          exit $p.ExitCode
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          & $iscc "/DArtefacts=$pwd\build\POLAR83_artefacts\Release" "/DOutDir=$pwd\installer" Packaging\windows.iss
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         with:
           name: POLAR83-Windows-x64
+          path: |
+            build/POLAR83_artefacts/Release/VST3
+            build/POLAR83_artefacts/Release/Standalone
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: POLAR83-Windows-x64-Setup
+          path: installer/*.exe
+          if-no-files-found: error
+
+  windows-arm64:
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+    continue-on-error: true          # practical extra; the x64 build stays the reference
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A ARM64
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: POLAR83-Windows-ARM64
           path: |
             build/POLAR83_artefacts/Release/VST3
             build/POLAR83_artefacts/Release/Standalone

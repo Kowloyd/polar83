@@ -52,8 +52,10 @@ public:
     Mailbox<Timeline> timeline;
     Mailbox<MotionData> motion;
     Mailbox<FreezeSnapshot> freezeIn;
+    Mailbox<Spectrum> spectrumIn;
     // Audio thread -> message thread (one reader)
     Mailbox<FreezeSnapshot> freezeOut;
+    Mailbox<Spectrum> spectrumOut;
     Telemetry telemetry;
 
 private:

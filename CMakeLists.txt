@@ -6,6 +6,9 @@ if(APPLE AND NOT DEFINED CMAKE_OSX_ARCHITECTURES)
 endif()
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum macOS version")
 
+# Static MSVC runtime: the plugin then needs no Visual C++ redistributable on the target machine.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 project(POLAR83 VERSION 1.0.0 LANGUAGES C CXX)
 if(APPLE)
     enable_language(OBJC OBJCXX)
@@ -133,4 +136,11 @@ if(POLAR83_BUILD_PLUGIN)
         target_link_libraries(polar83_integration PRIVATE POLAR83)
         add_test(NAME polar83_integration COMMAND polar83_integration)
     endif()
+endif()
+
+# Renders the audio examples in Documentation/Demo through the real engine and factory presets.
+option(POLAR83_BUILD_DEMO "Build the demo renderer" OFF)
+if(POLAR83_BUILD_DEMO)
+    add_executable(polar83_demo Tools/RenderDemo.cpp)
+    target_link_libraries(polar83_demo PRIVATE polar83_core)
 endif()
