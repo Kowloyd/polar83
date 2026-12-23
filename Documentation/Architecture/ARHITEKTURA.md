@@ -49,5 +49,4 @@ Konstantno je u svim režimima i rutiranjima: 0, 126 ili 138 uzoraka za 1x, 2x i
 
 ## Ograničenja
 - Svaki modul postoji jednom u grafu.
-- Spectral Freeze ne čuva snimljeni zvuk u presetu.
 - Motion Recorder: četiri parametra, 60 sekundi, 50 vrijednosti u sekundi.

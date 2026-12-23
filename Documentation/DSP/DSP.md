@@ -18,7 +18,7 @@ Mod je opadajuća rotacija. Mode Feedback radi dvije stvari koje ne mogu stvorit
 
 ## Freeze
 - **Phase Freeze** pamti 13 brojeva koji opisuju mrežu i pokreće drugu mrežu paralelno sa živom.
-- **Spectral Freeze** pamti amplitudni spektar (4096 tačaka) i sintetiše ga sa novim fazama.
+- **Spectral Freeze** pamti amplitudni spektar (4096 tačaka) i sintetiše ga sa novim fazama. Spektar se čuva u presetu zajedno sa frekvencijom uzorkovanja i preračunava kada je ona drugačija.
 
 ## Globalna petlja
 Regulator mjeri pojačanje modula i smanjuje povratnu spregu kada moduli pojačavaju. Uz to ide mekano ograničenje.

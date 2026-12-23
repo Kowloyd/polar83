@@ -10,7 +10,9 @@ Audio efekat za eksperimentalni zvučni dizajn: VST3, AU i Standalone. Prenosivo
 |---|---|
 | Kompajliranje i svi automatski testovi | Prošlo na Linuxu (GCC); izvorni kod provjeren i Clangom |
 | 30 minuta neprekidnog rada, svi moduli uključeni | Prošlo |
-| Windows x64 (Visual Studio) | Kompajliran i svi testovi prošli na GitHub Actions |
+| Windows x64 | Kompajliran, testovi i pluginval (nivo 10) prošli; ima installer |
+| Windows ARM64 | Kompajliran i testovi prošli |
+| Provjera memorije (ASan, UBSan) | Prošla za DSP jezgro |
 | macOS Universal, AU | **Još nije kompajliran**; pokreće se ručno u Actions |
 | Rad u pravom DAW-u, slušni test | **Još nije urađen** |
 
@@ -29,13 +31,25 @@ Audio efekat za eksperimentalni zvučni dizajn: VST3, AU i Standalone. Prenosivo
 | Phase Distortion | Fazna modulacija audio brzinom; mijenja spektar bez klipovanja |
 | Resonator | 32 moda po kanalu, šest modela, decay do 60 s |
 | Phase Freeze | Pamti faznu mrežu i miješa je sa živom |
-| Spectral Freeze | Pamti i produžava zvuk (snimak spektra se ne čuva u presetu) |
+| Spectral Freeze | Pamti i produžava zvuk; zamrznuti zvuk se čuva u presetu |
 | Spatial Phase | Rotacija, širina, dekorelacija, mono bas |
 | Motion | 4 LFO-a, envelope, transient, 16 koraka, Motion Recorder, 16 modulacijskih veza |
 | Time Designer | 8 krivih, 1 do 120 s, 7 tipova krive, 6 režima |
 | Phase Evolution | Kontrolisana generativna promjena; isti seed daje isti tok |
 
 34 fabrička preseta u deset kategorija. Korisnički preseti su u `Documents/POLAR 83/Presets`.
+
+## Instalacija na Windowsu
+
+Actions, najnoviji uspješan Build, zatim jedan od paketa:
+- `POLAR83-Windows-x64-Setup`: installer za VST3 i Standalone
+- `POLAR83-Windows-x64` ili `POLAR83-Windows-ARM64`: fajlovi za ručno kopiranje
+
+Installer nije digitalno potpisan, pa Windows SmartScreen može prikazati upozorenje.
+
+## Audio demo
+
+Jedanaest primjera u [Documentation/Demo](Documentation/Demo): prvo suvi zvuk, pa isti zvuk kroz plugin. Pravi ih `Tools/RenderDemo.cpp`.
 
 ## Brzi početak
 

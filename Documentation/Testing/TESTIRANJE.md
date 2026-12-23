@@ -18,8 +18,10 @@ Slike interfejsa: `polar83_integration folder`.
 ## Izmjereno
 30 minuta, svi moduli, 48 kHz, jedno jezgro radnog servera: 8,2 % realnog vremena, najsporiji blok od 512 uzoraka 4,9 ms od raspoloživih 10,7 ms, nema DC pomaka ni promjene nivoa. Brojke na drugom računaru biće drugačije.
 
+## GitHub Actions
+Windows x64: svi testovi i `pluginval` sa strogošću 10. Windows ARM64: svi testovi. DSP jezgro je lokalno prošlo i sa ASan i UBSan provjerom.
+
 ## Nije testirano
 - rad u DAW-u (Logic, Reaper, Live, Cubase, Studio One)
-- `auval` i `pluginval`
-- macOS i Windows ARM64
+- macOS i `auval`
 - slušni test i poređenje sa stvarnim uređajem
